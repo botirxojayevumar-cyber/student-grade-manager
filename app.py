@@ -12,6 +12,9 @@ def add_student():
     grades = request.form.getlist('grades')
     if not grades:
         grades = []
+    for grade in grades:
+        if not grades.is_valid_grade(grade):
+            return render_template('index.html', students=students, error="Invalid grade")
     students[student_id] = {
         'name': name,
         'grades': grades
