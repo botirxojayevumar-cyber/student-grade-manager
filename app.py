@@ -1,60 +1,119 @@
-from flask import Flask, request, render_template
-import grades
+from flask import Flask, request, redirect, render_template_string
+from grades import calculate_average, get_highest_grade, is_valid_grade, get_status
 
 app = Flask(__name__)
 
-students = {}
+students = []
+next_id = 1
 
-@app.route('/add_student', methods=['POST'])
-def add_student():
-    student_id = request.form['student_id']
-    name = request.form['name']
-    grades = request.form.getlist('grades')
-    if not grades:
-        grades = []
-    for grade in grades:
-        if not grades.is_valid_grade(grade):
-            return render_template('index.html', students=students, error="Invalid grade")
-    students[student_id] = {
-        'name': name,
-        'grades': grades
-    }
-    return render_template('index.html', students=students)
+HTML_TEMPLATE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Records</title>
+</head>
+<body>
+    <h1>Student Records</h1>
 
-@app.route('/delete_student', methods=['POST'])
-def delete_student():
-    student_id = request.form['student_id']
-    if student_id in students:
-        del students[student_id]
-    return render_template('index.html', students=students)
+    {% if error %}
+        <p style="color: red;"><strong>Error: {{ error }}</strong></p>
+    {% endif %}
 
-@app.route('/calculate_average', methods=['POST'])
-def calculate_average():
-    student_id = request.form['student_id']
-    if student_id in students:
-        average = grades.calculate_average(students[student_id]['grades'])
-        return render_template('index.html', students=students, average=average)
-    return render_template('index.html', students=students)
+    <form method="POST" action="/">
+        <label>Name:</label>
+        <input type="text" name="name"><br><br>
+        <label>Grade (0-100):</label>
+        <input type="text" name="grade"><br><br>
+        <button type="submit">Add Student</button>
+    </form>
 
-@app.route('/get_highest_grade', methods=['POST'])
-def get_highest_grade():
-    student_id = request.form['student_id']
-    if student_id in students:
-        highest_grade = grades.get_highest_grade(students[student_id]['grades'])
-        return render_template('index.html', students=students, highest_grade=highest_grade)
-    return render_template('index.html', students=students)
+    <h2>Statistics</h2>
+    <ul>
+        <li>Total Students: {{ total }}</li>
+        <li>Average Grade: {{ average }}</li>
+        <li>Highest Grade: {{ highest }}</li>
+        <li>Passed Students: {{ passed_count }}</li>
+        <li>Failed Students: {{ failed_count }}</li>
+    </ul>
 
-@app.route('/get_status', methods=['POST'])
-def get_status():
-    student_id = request.form['student_id']
-    if student_id in students:
-        status = grades.get_status(students[student_id]['grades'])
-        return render_template('index.html', students=students, status=status)
-    return render_template('index.html', students=students)
+    <h2>Records</h2>
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Grade</th>
+            <th>Status</th>
+            <th>Delete</th>
+        </tr>
+        {% for s in students %}
+        <tr>
+            <td>{{ s.id }}</td>
+            <td>{{ s.name }}</td>
+            <td>{{ s.grade }}</td>
+            <td>{{ s.status }}</td>
+            <td>
+                <form method="POST" action="/delete/{{ s.id }}" style="margin:0;">
+                    <button type="submit">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
+"""
 
-@app.route('/')
+@app.route("/", methods=["GET", "POST"])
 def index():
-    return render_template('index.html', students=students)
+    global next_id
+    error = None
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        grade_raw = request.form.get("grade", "").strip()
+
+        if not name:
+            error = "Student name cannot be empty."
+        else:
+            try:
+                grade = int(grade_raw)
+                if not is_valid_grade(grade):
+                    error = "Grade must be an integer between 0 and 100."
+                else:
+                    students.append({
+                        "id": next_id,
+                        "name": name,
+                        "grade": grade,
+                        "status": get_status(grade)
+                    })
+                    next_id += 1
+                    return redirect("/")
+            except ValueError:
+                error = "Grade must be a valid integer."
+
+    all_grades = [s["grade"] for s in students]
+    total = len(students)
+    average = round(calculate_average(all_grades), 2) if total else 0
+    highest = get_highest_grade(all_grades)
+    passed_count = sum(1 for s in students if s["status"] == "Passed")
+    failed_count = sum(1 for s in students if s["status"] == "Failed")
+
+    return render_template_string(
+        HTML_TEMPLATE,
+        students=students,
+        total=total,
+        average=average,
+        highest=highest,
+        passed_count=passed_count,
+        failed_count=failed_count,
+        error=error
+    )
+
+@app.route("/delete/<int:student_id>", methods=["POST"])
+def delete_student(student_id):
+    global students
+    students = [s for s in students if s["id"] != student_id]
+    return redirect("/")
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)

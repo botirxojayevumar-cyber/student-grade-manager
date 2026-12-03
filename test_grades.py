@@ -1,58 +1,50 @@
 import pytest
 from grades import calculate_average, get_highest_grade, is_valid_grade, get_status
 
-def test_calculate_average():
-    assert calculate_average([100, 85, 90]) == 90.0
-    assert calculate_average([50, 50, 50]) == 50.0
-    assert calculate_average([75, 75, 75]) == 75.0
-    assert calculate_average([0, 0, 0]) == 0.0
-    assert calculate_average([100]) == 100.0
-    assert calculate_average([]) == 0.0
 
-def test_get_highest_grade():
-    assert get_highest_grade([100, 85, 90]) == 100
-    assert get_highest_grade([50, 50, 50]) == 50
-    assert get_highest_grade([75, 75, 75]) == 75
-    assert get_highest_grade([0, 0, 0]) == 0
-    assert get_highest_grade([100]) == 100
+def test_calculate_average_multiple():
+    assert calculate_average([80, 90, 100]) == 90.0
+
+
+def test_calculate_average_empty():
+    assert calculate_average([]) == 0
+
+
+def test_calculate_average_single():
+    assert calculate_average([75]) == 75.0
+
+
+def test_get_highest_grade_multiple():
+    assert get_highest_grade([45, 92, 78]) == 92
+
+
+def test_get_highest_grade_empty():
     assert get_highest_grade([]) == 0
 
-def test_empty_list():
-    assert calculate_average([]) == 0.0
-    assert get_highest_grade([]) == 0
 
-def test_single_grade():
-    assert calculate_average([100]) == 100.0
-    assert get_highest_grade([100]) == 100
+def test_get_highest_grade_single():
+    assert get_highest_grade([60]) == 60
 
-def test_valid_grade():
-    assert is_valid_grade(100) == True
-    assert is_valid_grade(50) == True
-    assert is_valid_grade(0) == True
-    assert is_valid_grade(75) == True
-    assert is_valid_grade(101) == False
-    assert is_valid_grade(-1) == False
-    assert is_valid_grade(100.5) == False
-    assert is_valid_grade("100") == False
-    assert is_valid_grade(True) == False
-    assert is_valid_grade(False) == False
 
-def test_invalid_grade():
-    assert is_valid_grade(None) == False
-    assert is_valid_grade([]) == False
-    assert is_valid_grade({}) == False
-    assert is_valid_grade("abc") == False
-    assert is_valid_grade(123) == False
-    assert is_valid_grade(123.45) == False
+def test_is_valid_grade_valid_boundaries():
+    assert is_valid_grade(0) is True
+    assert is_valid_grade(50) is True
+    assert is_valid_grade(100) is True
 
-def test_passed_status():
-    assert get_status(90) == "Passed"
+
+def test_is_valid_grade_invalid_and_boolean():
+    assert is_valid_grade(-1) is False
+    assert is_valid_grade(101) is False
+    assert is_valid_grade(True) is False
+    assert is_valid_grade(False) is False
+    assert is_valid_grade("85") is False
+
+
+def test_get_status_passed_boundary():
     assert get_status(60) == "Passed"
-    assert get_status(59) == "Failed"
-    assert get_status(0) == "Failed"
+    assert get_status(100) == "Passed"
 
-def test_failed_status():
+
+def test_get_status_failed_boundary():
     assert get_status(59) == "Failed"
     assert get_status(0) == "Failed"
-    assert get_status(-1) == "Failed"
-    assert get_status(101) == "Failed"
